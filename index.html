@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quán Phở & Cà Phê Sài Gòn - 2D 4K</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #120d0a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        canvas {
+            width: 100vw;
+            height: 100vh;
+            object-fit: contain;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.8);
+            cursor: pointer;
+        }
+        .hud {
+            position: fixed;
+            top: 16px;
+            left: 20px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            z-index: 2;
+        }
+        button {
+            background: rgba(59, 30, 13, 0.92);
+            color: #ffdfa0;
+            border: 1px solid #d99b38;
+            padding: 8px 14px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button:hover { background: #5a2e14; }
+        .badge {
+            position: fixed;
+            bottom: 16px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.65);
+            color: #f3d5b5;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            border: 1px solid rgba(243, 213, 181, 0.3);
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="hud">
+        <button id="btnServe">Bán 1 phần (+<span id="earnVal">35</span>k)</button>
+        <button id="btnUpgrade">Nâng cấp (<span id="upgCost">150</span>k)</button>
+        <button id="btnAuto">Tự động: <span id="autoState">Tắt</span></button>
+        <button id="btnMoney">Tiền: <span id="moneyVal">0</span>k</button>
+    </div>
+    <canvas id="scene" width="3840" height="2160"></canvas>
+    <div class="badge">4K UHD (3840×2160) • Offline • Phở & Cà Phê 2D</div>
+
+    <script>
+        const canvas = document.getElementById('scene');
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width;
+        const H = canvas.height;
+
+        const SAVE_KEY = 'pho_cafe_2d_4k_save_v1';
+        const state = Object.assign({
+            money: 100,
+            level: 1,
+            auto: false,
+            coffeeLevel: 0
+        }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'));
+
+        let time = 0;
+        let dropY = 1280;
+
+        const steamParticles = Array.from({ length: 45 }, () => ({
+            x: 1150 + (Math.random() - 0.5) * 320,
+            y: 1480 - Math.random() * 400,
+            r: 20 + Math.random() * 40,
+            speedY: 1.5 + Math.random() * 2,
+            alpha: Math.random() * 0.4,
+            offset: Math.random() * Math.PI * 2
+        }));
+
+        function earnAmount() {
+            return 35 * state.level;
+        }
+        function upgradeCost() {
+            return Math.round(150 * Math.pow(1.45, state.level - 1));
+        }
+        function save() {
+            localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        }
+        function syncHud() {
+            document.getElementById('moneyVal').textContent = state.money;
+            document.getElementById('earnVal').textContent = earnAmount();
+            document.getElementById('upgCost').textContent = upgradeCost();
+            document.getElementById('autoState').textContent = state.auto ? 'Bật' : 'Tắt';
+        }
+        function serveOrder() {
+            state.money += earnAmount();
+            state.coffeeLevel = Math.min(1, state.coffeeLevel + 0.2);
+            save();
+            syncHud();
+        }
+
+        document.getElementById('btnServe').addEventListener('click', serveOrder);
+        document.getElementById('btnUpgrade').addEventListener('click', () => {
+            const cost = upgradeCost();
+            if (state.money >= cost) {
+                state.money -= cost;
+                state.level += 1;
+                save();
+                syncHud();
+            }
+        });
+        document.getElementById('btnAuto').addEventListener('click', () => {
+            state.auto = !state.auto;
+            save();
+            syncHud();
+        });
+        canvas.addEventListener('click', serveOrder);
+
+        function drawWindow(x, y, w, h) {
+            ctx.save();
+            ctx.fillStyle = '#2b4c3f';
+            ctx.fillRect(x, y, w, h);
+            const glassGrad = ctx.createLinearGradient(x, y, x, y + h);
+            glassGrad.addColorStop(0, '#ffdf9e');
+            glassGrad.addColorStop(1, '#f5b041');
+            ctx.fillStyle = glassGrad;
+            ctx.fillRect(x + 35, y + 35, w - 70, h - 70);
+            ctx.fillStyle = '#2b4c3f';
+            ctx.fillRect(x + w / 2 - 15, y + 35, 30, h - 70);
+            for (let i = 1; i <= 4; i++) {
+                ctx.fillRect(x + 35, y + (h / 5) * i - 10, w - 70, 20);
+            }
+            ctx.restore();
+        }
+
+        function drawSignboard(x, y, w, h) {
+            ctx.save();
+            ctx.strokeStyle = '#2b180a';
+            ctx.lineWidth = 10;
+            ctx.beginPath();
+            ctx.moveTo(x + 120, 0); ctx.lineTo(x + 120, y);
+            ctx.moveTo(x + w - 120, 0); ctx.lineTo(x + w - 120, y);
+            ctx.stroke();
+
+            ctx.fillStyle = '#3b1e0d';
+            ctx.strokeStyle = '#d99b38';
+            ctx.lineWidth = 14;
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, 24);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffdfa0';
+            ctx.font = 'bold 115px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('PHỞ & CÀ PHÊ', x + w / 2, y + 145);
+
+            ctx.fillStyle = '#e0a952';
+            ctx.font = '52px Georgia, serif';
