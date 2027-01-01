@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bắn Pháo Hoa 3D 4K Chân Thực</title>
+  <style>
+    :root {
+      --glass: rgba(12, 16, 28, 0.58);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --text: #f3f6ff;
+      --muted: #a6b2d0;
+      --accent: #ffbe55;
+      --accent-2: #58d5ff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #05070e;
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    /* HUD trên cùng */
+    .hud-top {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .badge-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .pill {
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .pill strong { color: var(--accent); font-weight: 700; }
+
+    .btn {
+      pointer-events: auto;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: rgba(255, 255, 255, 0.35);
+      background: rgba(25, 34, 58, 0.72);
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-accent {
+      background: linear-gradient(135deg, #ff9f2e, #ff5e62);
+      border: none;
+      color: #fff;
+    }
+
+    /* Bảng điều khiển kính mờ */
+    .panel {
+      position: fixed;
+      top: 64px;
+      right: 14px;
+      width: min(320px, calc(100vw - 28px));
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 14px;
+      z-index: 25;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .panel.collapsed {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-8px) scale(0.98);
+    }
+
+    .panel-section { margin-bottom: 12px; }
+    .panel-section:last-child { margin-bottom: 0; }
+
+    .panel-label {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .seg-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .seg-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: rgba(88, 213, 255, 0.22);
+      border-color: var(--accent-2);
+      color: #fff;
+    }
+
+    select, input[type="range"] {
+      width: 100%;
+    }
+
+    select {
+      background: rgba(15, 21, 38, 0.9);
+      color: var(--text);
+      border: 1px solid var(--glass-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 30;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <div class="hud-top">
+    <div class="badge-group">
+      <div class="pill">Chế độ: <strong id="hud-mode">Tự do</strong></div>
+      <div class="pill">Điểm: <strong id="hud-score">0</strong></div>
+      <div class="pill">Combo: <strong id="hud-combo">x1</strong></div>
+      <div class="pill">FPS: <strong id="hud-fps">60</strong></div>
+    </div>
+
+    <div class="badge-group">
+      <button class="btn" id="btn-sound" title="Bật/tắt âm thanh">🔊 Âm thanh</button>
+      <button class="btn" id="btn-toggle-panel" title="Thu gọn/mở bảng chỉnh">Thu gọn</button>
+      <button class="btn" id="btn-exit" title="Thoát (Esc)">✕ Thoát</button>
+    </div>
+  </div>
+
+  <aside class="panel" id="control-panel">
+    <div class="panel-section">
+      <div class="panel-label">Chế độ chơi</div>
+      <div class="seg-row">
+        <button class="seg-btn active" data-mode="free">Tự do</button>
+        <button class="seg-btn" data-mode="auto">Tự động</button>
+        <button class="seg-btn" data-mode="challenge">Thử thách</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-label">Loại pháo hoa</div>
+      <select id="firework-type">
+        <option value="random">Ngẫu nhiên (Đa dạng)</option>
+        <option value="chrysanthemum">Hoa Cúc</option>
+        <option value="peony">Mẫu Đơn</option>
+        <option value="willow">Liễu Rủ</option>
+        <option value="ring">Nhẫn 3D</option>
+        <option value="heart">Trái Tim</option>
+        <option value="double">Siêu Pháo Kép</option>
+      </select>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-label"><span>Cỡ pháo</span><span id="val-size">1.0x</span></div>
+      <input type="range" id="ctrl-size" min="0.6" max="1.6" step="0.1" value="1.0" />
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-label"><span>Độ dày hạt & khói</span><span id="val-density">1.0x</span></div>
+      <input type="range" id="ctrl-density" min="0.5" max="1.8" step="0.1" value="1.0" />
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-label"><span>Mật độ bắn tự động</span><span id="val-rate">1.2s</span></div>
+      <input type="range" id="ctrl-rate" min="0.4" max="2.5" step="0.1" value="1.2" />
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-label">Góc nhìn camera</div>
+      <div class="seg-row">
+        <button class="seg-btn active" data-cam="panorama">Toàn cảnh</button>
+        <button class="seg-btn" data-cam="river">Mặt nước</button>
+        <button class="seg-btn" data-cam="sky">Trên cao</button>
+      </div>
+    </div>
+
+    <div class="panel-section action-grid">
+      <button class="btn btn-accent" id="btn-finale">🎆 Đại Tiệc Finale</button>
+      <button class="btn" id="btn-clear">🧹 Xóa khói</button>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+
+    // --- 1. Cấu hình & Trạng thái ---
+    const container = document.getElementById('canvas-wrap');
+    const state = {
+      mode: 'free',
+      type: 'random',
+      size: 1.0,
+      density: 1.0,
+      rate: 1.2,
+      cameraPreset: 'panorama',
+      soundEnabled: true,
+      score: 0,
+      combo: 1,
+      lastHitTime: 0,
+      panelCollapsed: false
+    };
+
+    const PALETTES = [
+      [0xffbe55, 0xff6b4a, 0xffe699],
+      [0x58d5ff, 0x4f7cff, 0xd8f6ff],
+      [0xff5ca8, 0xc86bfa, 0xffd1ea],
+      [0x5effb1, 0x1fd1a5, 0xd4ffea],
+      [0xff4d4d, 0xffd24c, 0xffffff]
+    ];
+
+    // --- 2. Web Audio API (âm thanh tổng hợp không cần file ngoài) ---
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+      }
+      ensure() {
+        if (!state.soundEnabled) return null;
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AC();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        return this.ctx;
+      }
+      playLaunch() {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(1150, now + 0.55);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.05, now + 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.6);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.62);
+      }
+      playBoom(scale = 1) {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const len = Math.floor(ctx.sampleRate * 0.9);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.22));
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buf;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(360 * scale, now);
+        filter.frequency.exponentialRampToValueAtTime(65, now + 0.85);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(Math.min(0.45, 0.26 * scale), now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.88);
+
+        noise.connect(filter).connect(gain).connect(ctx.destination);
+        noise.start(now);
+      }
+    }
+    const sound = new SoundEngine();
+
+    // --- 3. Khởi tạo Three.js 4K / High-DPI ---
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x070b18, 0.0022);
+
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.5, 1600);
+    const camTargets = {
+      panorama: { pos: new THREE.Vector3(0, 36, 175), look: new THREE.Vector3(0, 48, -30) },
+      river: { pos: new THREE.Vector3(-45, 10, 130), look: new THREE.Vector3(10, 44, -40) },
+      sky: { pos: new THREE.Vector3(65, 92, 165), look: new THREE.Vector3(0, 52, -20) }
+    };
+    camera.position.copy(camTargets.panorama.pos);
+
+    // Texture hạt phát sáng & khói mềm
+    function makeRadialTexture(inner = 'rgba(255,255,255,1)', mid = 'rgba(255,255,255,0.35)', outer = 'rgba(255,255,255,0)') {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      const grad = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+      grad.addColorStop(0, inner);
+      grad.addColorStop(0.35, mid);
+      grad.addColorStop(1, outer);
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const sparkTex = makeRadialTexture();
+    const smokeTex = makeRadialTexture('rgba(160,175,210,0.22)', 'rgba(90,105,140,0.08)', 'rgba(0,0,0,0)');
+
+    // Bầu trời sao + trăng lưỡi liềm
+    const starCount = 2400;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(Math.random() * 0.92);
+      const r = 520 + Math.random() * 180;
+      starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPos[i * 3 + 1] = r * Math.cos(phi) + 20;
+      starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta) - 120;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xdce7ff, size: 2.2, transparent: true, opacity: 0.85 }));
+    scene.add(stars);
+
+    const moon = new THREE.Mesh(
+      new THREE.SphereGeometry(18, 32, 32),
+      new THREE.MeshBasicMaterial({ color: 0xfff3d1 })
+    );
+    moon.position.set(-190, 165, -360);
+    scene.add(moon);
+
+    // Mặt nước phản chiếu
+    const water = new THREE.Mesh(
+      new THREE.PlaneGeometry(1400, 900, 64, 64),
+      new THREE.MeshStandardMaterial({
+        color: 0x091326,
+        roughness: 0.22,
+        metalness: 0.78
+      })
+    );
+    water.rotation.x = -Math.PI / 2;
+    water.position.set(0, -2, -120);
+    scene.add(water);
+
+    // Đường chân trời thành phố với cửa sổ sáng ấm
+    const cityGroup = new THREE.Group();
+    const bldGeo = new THREE.BoxGeometry(1, 1, 1);
+    for (let i = -28; i <= 28; i++) {
+      const w = 10 + Math.random() * 14;
+      const h = 14 + Math.random() * 42;
+      const d = 10 + Math.random() * 12;
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x101729,
+        roughness: 0.85,
+        emissive: 0xffb347,
+        emissiveIntensity: Math.random() > 0.45 ? 0.08 + Math.random() * 0.14 : 0.02
+      });
+      const mesh = new THREE.Mesh(bldGeo, mat);
+      mesh.scale.set(w, h, d);
+      mesh.position.set(i * 13 + (Math.random() - 0.5) * 4, h / 2 - 2, -145 - Math.random() * 35);
+      cityGroup.add(mesh);
+    }
+    scene.add(cityGroup);
+
+    // Đèn động chiếu sáng mặt nước & thành phố
+    const flashLight = new THREE.PointLight(0xffbe55, 0, 420);
+    flashLight.position.set(0, 65, -40);
+    scene.add(flashLight);
+    scene.add(new THREE.AmbientLight(0x28385c, 1.1));
+
+    // --- 4. Hệ thống Pháo hoa, Khói & Mục tiêu Thử thách ---
+    const rockets = [];
+    const particles = [];
+    const smokes = [];
+    let challengeTarget = null;
+
+    function spawnSmoke(pos, colorHex, count = 4) {
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.SpriteMaterial({
+          map: smokeTex,
+          color: colorHex,
+          transparent: true,
+          opacity: 0.24,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const sp = new THREE.Sprite(mat);
+        sp.position.copy(pos).add(new THREE.Vector3(
+          (Math.random() - 0.5) * 4,
+          (Math.random() - 0.5) * 4,
+          (Math.random() - 0.5) * 4
+        ));
+        const s = 14 + Math.random() * 18;
+        sp.scale.set(s, s, 1);
+        scene.add(sp);
+        smokes.push({ sprite: sp, age: 0, maxAge: 2.2 + Math.random() * 1.4, grow: 5 + Math.random() * 5 });
+      }
+    }
+
+    function createBurst(origin, customType = null) {
+      const types = ['chrysanthemum', 'peony', 'willow', 'ring', 'heart', 'double'];
+      const type = customType && customType !== 'random'
+        ? customType
+        : types[Math.floor(Math.random() * types.length)];
+      const palette = PALETTES[Math.floor(Math.random() * PALETTES.length)];
+      const baseColor = palette[0];
+
+      flashLight.color.setHex(baseColor);
+      flashLight.position.copy(origin);
+      flashLight.intensity = 18 * state.size;
+
+      const count = Math.floor((type === 'double' ? 240 : 150) * state.density);
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      const velocities = [];
+
+      const colorObj = new THREE.Color();
+      for (let i = 0; i < count; i++) {
+        positions[i * 3] = origin.x;
+        positions[i * 3 + 1] = origin.y;
+        positions[i * 3 + 2] = origin.z;
+
+        const hex = palette[i % palette.length];
+        colorObj.setHex(hex);
+        colors[i * 3] = colorObj.r;
+        colors[i * 3 + 1] = colorObj.g;
+        colors[i * 3 + 2] = colorObj.b;
+
+        let dir = new THREE.Vector3();
+        const u = Math.random();
+        const v = Math.random();
+        const theta = 2 * Math.PI * u;
+        const phi = Math.acos(2 * v - 1);
+
+        if (type === 'ring') {
+          dir.set(Math.cos(theta), (Math.random() - 0.5) * 0.14, Math.sin(theta)).normalize();
+        } else if (type === 'heart') {
+          const t = (i / count) * Math.PI * 2;
+          const hx = 16 * Math.pow(Math.sin(t), 3);
+          const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+          dir.set(hx * 0.06, hy * 0.06, (Math.random() - 0.5) * 0.35);
+        } else {
+          dir.set(Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta));
+        }
+
+        const speed = (type === 'willow' ? 18 : 26 + Math.random() * 14) * state.size;
+        dir.multiplyScalar(speed);
+        velocities.push(dir);
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+      const mat = new THREE.PointsMaterial({
+        size: 3.6 * state.size,
+        map: sparkTex,
+        vertexColors: true,
+        transparent: true,
+        opacity: 1,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      const pts = new THREE.Points(geo, mat);
+      scene.add(pts);
+
+      particles.push({
+        points: pts,
+        velocities,
+        age: 0,
+        maxAge: type === 'willow' ? 3.2 : 2.1,
+        drag: type === 'willow' ? 0.965 : 0.945,
+        gravity: type === 'willow' ? 12 : 9.8
+      });
+
+      spawnSmoke(origin, baseColor, Math.floor(6 * state.density));
+      sound.playBoom(state.size);
+
+      // Kiểm tra trúng mục tiêu chế độ Thử thách
+      if (state.mode === 'challenge' && challengeTarget) {
+        const dist = origin.distanceTo(challengeTarget.position);
+        if (dist < 28 * state.size) {
+          const now = performance.now();
+          state.combo = now - state.lastHitTime < 3800 ? Math.min(8, state.combo + 1) : 1;
+          state.lastHitTime = now;
+          state.score += 100 * state.combo;
+          updateHud();
+          showToast(`Trúng mục tiêu! +${100 * state.combo} (Combo x${state.combo})`);
+          respawnChallengeTarget();
+        }
+      }
+    }
+
+    function launchRocket(targetPos, customType = null) {
+      const start = new THREE.Vector3((Math.random() - 0.5) * 90, -1, -35 + (Math.random() - 0.5) * 35);
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.9, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xffe4a3 })
+      );
+      mesh.position.copy(start);
+      scene.add(mesh);
+
+      const flightTime = 1.15 + Math.random() * 0.35;
+      rockets.push({
+        mesh,
+        start,
+        target: targetPos.clone(),
+        age: 0,
+        flightTime,
+        type: customType || state.type,
+        trailTimer: 0
+      });
+      sound.playLaunch();
+    }
+
+    function respawnChallengeTarget() {
+      if (!challengeTarget) {
+        challengeTarget = new THREE.Mesh(
+          new THREE.TorusGeometry(8.5, 0.85, 16, 48),
+          new THREE.MeshBasicMaterial({ color: 0x58d5ff, transparent: true, opacity: 0.9 })
+        );
+        scene.add(challengeTarget);
+      }
+      challengeTarget.visible = true;
+      challengeTarget.position.set(
+        (Math.random() - 0.5) * 110,
+        42 + Math.random() * 38,
+        -25 - Math.random() * 35
+      );
+    }
+
+    function triggerFinale() {
+      showToast('🎆 Đại Tiệc Finale bắt đầu!');
+      for (let i = 0; i < 14; i++) {
+        setTimeout(() => {
+          launchRocket(new THREE.Vector3(
+            (Math.random() - 0.5) * 140,
+            45 + Math.random() * 45,
+            -25 - Math.random() * 45
+          ), i % 2 === 0 ? 'double' : 'random');
+        }, i * 160);
+      }
+    }
+
+    // --- 5. Tương tác chuột / chạm ---
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const aimPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 30);
+
+    function shootAtPointer(clientX, clientY) {
+      pointer.x = (clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hit = new THREE.Vector3();
+      raycaster.ray.intersectPlane(aimPlane, hit);
+      hit.y = Math.max(24, Math.min(115, hit.y));
+      hit.x = Math.max(-115, Math.min(115, hit.x));
+      launchRocket(hit);
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      shootAtPointer(e.clientX, e.clientY);
+    });
+
+    // --- 6. UI & Phím tắt ---
+    const panel = document.getElementById('control-panel');
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+    }
+
+    function updateHud() {
+      const labels = { free: 'Tự do', auto: 'Tự động', challenge: 'Thử thách' };
+      document.getElementById('hud-mode').textContent = labels[state.mode];
+      document.getElementById('hud-score').textContent = state.score;
+      document.getElementById('hud-combo').textContent = `x${state.combo}`;
+    }
+
+    document.querySelectorAll('[data-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-mode]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.mode = btn.dataset.mode;
+        if (state.mode === 'challenge') {
+          respawnChallengeTarget();
+          showToast('Bắn trúng vòng sáng xanh để ghi điểm!');
+        } else if (challengeTarget) {
+          challengeTarget.visible = false;
+        }
+        updateHud();
+      });
+    });
+
+    document.querySelectorAll('[data-cam]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-cam]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.cameraPreset = btn.dataset.cam;
+      });
+    });
+
+    document.getElementById('firework-type').addEventListener('change', (e) => {
+      state.type = e.target.value;
+    });
+
+    const bindSlider = (id, key, labelId, suffix) => {
+      const el = document.getElementById(id);
+      el.addEventListener('input', () => {
+        state[key] = parseFloat(el.value);
+        document.getElementById(labelId).textContent = `${state[key].toFixed(1)}${suffix}`;
+      });
+    };
+    bindSlider('ctrl-size', 'size', 'val-size', 'x');
+    bindSlider('ctrl-density', 'density', 'val-density', 'x');
+    bindSlider('ctrl-rate', 'rate', 'val-rate', 's');
+
+    document.getElementById('btn-toggle-panel').addEventListener('click', (e) => {
+      state.panelCollapsed = !state.panelCollapsed;
+      panel.classList.toggle('collapsed', state.panelCollapsed);
+      e.target.textContent = state.panelCollapsed ? 'Mở chỉnh' : 'Thu gọn';
+    });
+
+    document.getElementById('btn-sound').addEventListener('click', (e) => {
+      state.soundEnabled = !state.soundEnabled;
+      e.target.textContent = state.soundEnabled ? '🔊 Âm thanh' : '🔇 Tắt tiếng';
+    });
+
+    document.getElementById('btn-finale').addEventListener('click', triggerFinale);
+
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      for (const s of smokes) scene.remove(s.sprite);
+      smokes.length = 0;
+      showToast('Đã xóa khói');
+    });
+
+    function exitScene() {
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      showToast('Đã thoát chế độ xem (nhấn phím bất kỳ để bắn tiếp)');
+    }
+    document.getElementById('btn-exit').addEventListener('click', exitScene);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') exitScene();
+      if (e.code === 'Space') {
+        e.preventDefault();
+        triggerFinale();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // --- 7. Vòng lặp chính ---
+    let lastTime = performance.now();
+    let autoTimer = 0;
+    let fpsAccum = 0;
+    let fpsFrames = 0;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      // FPS
+      fpsAccum += dt;
+      fpsFrames++;
+      if (fpsAccum >= 0.5) {
+        document.getElementById('hud-fps').textContent = Math.round(fpsFrames / fpsAccum);
+        fpsAccum = 0;
+        fpsFrames = 0;
+      }
+
+      // Camera mượt
+      const preset = camTargets[state.cameraPreset];
+      camera.position.lerp(preset.pos, 1 - Math.exp(-2.5 * dt));
+      camera.lookAt(preset.look);
+
+      // Giảm dần ánh đèn flash
+      flashLight.intensity = Math.max(0, flashLight.intensity - 24 * dt);
+
+      // Chế độ Tự động
+      if (state.mode === 'auto') {
+        autoTimer += dt;
+        if (autoTimer >= state.rate) {
+          autoTimer = 0;
+          launchRocket(new THREE.Vector3(
+            (Math.random() - 0.5) * 130,
+            42 + Math.random() * 48,
+            -25 - Math.random() * 40
+          ));
+        }
+      }
+
+      // Xoay mục tiêu Thử thách
+      if (challengeTarget && challengeTarget.visible) {
+        challengeTarget.rotation.x += dt * 0.9;
+        challengeTarget.rotation.y += dt * 1.3;
+      }
+
+      // Cập nhật tên lửa
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        r.age += dt;
+        const t = Math.min(1, r.age / r.flightTime);
+        const ease = 1 - Math.pow(1 - t, 2);
+        r.mesh.position.lerpVectors(r.start, r.target, ease);
+        r.trailTimer += dt;
+        if (r.trailTimer > 0.08) {
+          r.trailTimer = 0;
+          spawnSmoke(r.mesh.position, 0x9fb4d8, 1);
+        }
+        if (t >= 1) {
+          scene.remove(r.mesh);
+          createBurst(r.target, r.type);
+          rockets.splice(i, 1);
+        }
+      }
+
+      // Cập nhật hạt nổ
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.age += dt;
+        const posAttr = p.points.geometry.getAttribute('position');
+        for (let j = 0; j < p.velocities.length; j++) {
+          const v = p.velocities[j];
+          v.multiplyScalar(Math.pow(p.drag, dt * 60));
+          v.y -= p.gravity * dt;
+          posAttr.array[j * 3] += v.x * dt;
+          posAttr.array[j * 3 + 1] += v.y * dt;
+          posAttr.array[j * 3 + 2] += v.z * dt;
+        }
+        posAttr.needsUpdate = true;
+        p.points.material.opacity = Math.max(0, 1 - p.age / p.maxAge);
+        if (p.age >= p.maxAge) {
+          scene.remove(p.points);
+          p.points.geometry.dispose();
+          p.points.material.dispose();
+          particles.splice(i, 1);
+        }
+      }
+
+      // Cập nhật khói
+      for (let i = smokes.length - 1; i >= 0; i--) {
+        const s = smokes[i];
+        s.age += dt;
+        s.sprite.position.y += 2.2 * dt;
+        const scale = s.sprite.scale.x + s.grow * dt;
+        s.sprite.scale.set(scale, scale, 1);
+        s.sprite.material.opacity = Math.max(0, 0.22 * (1 - s.age / s.maxAge));
+        if (s.age >= s.maxAge) {
+          scene.remove(s.sprite);
+          s.sprite.material.dispose();
+          smokes.splice(i, 1);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+    showToast('Chạm hoặc click lên bầu trời để bắn pháo hoa!');
+  </script>
+</body>
+</html>
